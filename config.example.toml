@@ -16,7 +16,7 @@ payout = ""
 wallet = "wallet.json"
 
 # The Scrip contract address. REQUIRED - mining will not start without it.
-contract = "0x50F15a52d251Dfa33862eEe0b5BbB80f5283e9E9"
+contract = "0x3DD0bD1c597916b7D89A172a0ba9ff82bC1aFFe2"
 
 # Minimum rarity to submit, in leading zero bits. 0 = auto: measure this machine
 # and pick a floor that yields about `target_proofs_per_day`.
@@ -28,3 +28,9 @@ target_proofs_per_day = 3.0
 
 # Never pay more than this for gas, in gwei.
 gas_ceiling_gwei = 5.0
+
+# Which engine grinds: auto (measure the CPU and the GPU, keep the faster one),
+# cpu, gpu, or both (cpu and gpu together, on separate nonce ranges). GPU mining
+# needs a binary built with the `gpu` feature; without one, auto uses the CPU.
+# Values must be quoted. `scrip-miner --devices` lists what is available.
+device = "auto"

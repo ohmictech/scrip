@@ -98,7 +98,15 @@ jobs:
             dist/scrip-miner-*
             dist/SHA256SUMS.txt
           body: |
-            CPU miner for the Scrip proof-of-work token.
+            Miner for the Scrip proof-of-work token. Grinds on the CPU by default;
+            the same binary can use an OpenCL GPU with `--device gpu`, or both at
+            once with `--device both`.
+
+            This release mines the redeployed contract at
+            `0x3DD0bD1c597916b7D89A172a0ba9ff82bC1aFFe2` (`BASE_DIFFICULTY` 30,
+            zero decimals), which replaces the original base-40 token. Amounts
+            are read from the contract's `decimals()`, so the miner still works
+            against older deployments.
 
             ## Download
 
@@ -129,5 +137,5 @@ jobs:
 
             `wallet.json` holds a private key in plaintext. Keep the balance low.
 
-            Contract: https://etherscan.io/address/0x50F15a52d251Dfa33862eEe0b5BbB80f5283e9E9
+            Contract: https://etherscan.io/address/0x3DD0bD1c597916b7D89A172a0ba9ff82bC1aFFe2
             Site: https://scrip.credit

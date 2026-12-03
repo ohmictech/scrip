@@ -127,6 +127,16 @@ fn run() -> Result<(), String> {
     let base = rpc::parse_hex(&rpc.eth_call(&contract_hex, &selector("BASE_DIFFICULTY()"))?)
         .ok_or("could not read BASE_DIFFICULTY()")? as u8;
 
+    // Read the denomination from the chain rather than assuming it: at 3 decimals
+    // a payout of 1 is 0.001 SCRIP, so every printed amount has to divide by
+    // this. A token that does not answer falls back to 0, the un-scaled form.
+    let decimals = rpc
+        .eth_call(&contract_hex, &selector("decimals()"))
+        .ok()
+        .and_then(|v| rpc::parse_hex(&v))
+        .unwrap_or(0)
+        .min(u8::MAX as u128) as u32;
+
     let threads = if cfg.threads == 0 {
         thread::available_parallelism().map(|n| n.get()).unwrap_or(1)
     } else {
@@ -200,7 +210,7 @@ fn run() -> Result<(), String> {
     println!("contract   {contract_hex}  (chain {chain_id}, head {head})");
     println!("payout     {}", hex_addr(&payout));
     println!("gas wallet {}   balance {} wei", wallet.address_hex(), balance);
-    println!("base       {base}   floor {floor}{}   threads {threads}", if measured.is_some() { " (auto)" } else { "" });
+    println!("base       {base}   decimals {decimals}   floor {floor}{}   threads {threads}", if measured.is_some() { " (auto)" } else { "" });
     println!(
         "device     {}{}",
         match backend {
@@ -214,6 +224,13 @@ fn run() -> Result<(), String> {
             ""
         }
     );
+    // An existing config keeps working without the key, but then the setting is
+    // invisible to the person who owns it. Say it once instead of editing it.
+    if !config::mentions_key(&config_path, "device") {
+        println!(
+            "note       config.toml has no `device` key; add `device = \"both\"` to grind on the\n           CPU and GPU together (auto, cpu, gpu or both)"
+        );
+    }
     println!("rpc        {}", cfg.rpc);
     if chain_behind > 120 {
         println!("note       head block is {chain_behind}s old; the next block follows the wall clock");
@@ -236,7 +253,10 @@ fn run() -> Result<(), String> {
         payout,
         floor,
         base,
+        decimals,
         nonce: 0,
+        mined: 0,
+        proofs: 0,
         ceiling_wei: (cfg.gas_ceiling_gwei.max(0.0) * GWEI as f64) as u128,
     };
     let _submit_handle = thread::spawn(move || submitter_loop(submitter, hit_rx));
@@ -303,7 +323,13 @@ struct Submitter {
     payout: [u8; 20],
     floor: u8,
     base: u8,
+    /// `decimals()` of the token, so printed amounts match what wallets show.
+    decimals: u32,
     nonce: u64,
+    /// Tokens and proofs accepted in this run, so a miner can see progress
+    /// without waiting for a block explorer.
+    mined: u128,
+    proofs: u64,
     ceiling_wei: u128,
 }
 
@@ -369,14 +395,30 @@ impl Submitter {
         match self.rpc.send_raw_transaction(&raw_hex) {
             Ok(hash) => {
                 self.nonce += 1;
+                self.mined = self.mined.saturating_add(reward);
+                self.proofs += 1;
+
+                let tx_hash = if hash.is_empty() {
+                    format!("0x{}", hex::encode(expected_hash))
+                } else {
+                    hash
+                };
+                // A proof can take hours, so make the moment legible: blank line
+                // first, the payout in the headline, then the proof itself.
+                println!();
                 println!(
-                    "  hit z={} -> {reward} SCRIP   tx {}",
-                    hit.zeros,
-                    if hash.is_empty() { format!("0x{}", hex::encode(expected_hash)) } else { hash }
+                    "{}",
+                    mined_report(
+                        reward,
+                        hit.zeros,
+                        &hit.nonce,
+                        &tx_hash,
+                        self.mined,
+                        self.proofs,
+                        hit.twin,
+                        self.decimals
+                    )
                 );
-                if hit.twin {
-                    println!("  dev twin: the house prints an equal note");
-                }
             }
             Err(e) => {
                 let lower = e.to_lowercase();
@@ -435,7 +477,7 @@ fn print_help() {
     println!();
     println!("USAGE:");
     println!("    scrip-miner [--config <path>] [--contract <address>] [--device <auto|cpu|gpu|both>]");
-    println!("    scrip-miner --devices        list GPU devices and exit");
+    println!("    scrip-miner --devices        list OpenCL devices and exit");
     println!("    scrip-miner --gpu-selftest   check the GPU kernel against the CPU and exit");
     println!();
     println!("On first run this creates config.toml and wallet.json in the working");
@@ -482,8 +524,81 @@ fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
+/// The block printed when a proof is accepted. Built as a string so it can be
+/// tested without a chain or a funded wallet.
+#[allow(clippy::too_many_arguments)]
+fn mined_report(
+    reward: u128,
+    zeros: u32,
+    nonce: &[u8; 32],
+    tx_hash: &str,
+    session_total: u128,
+    session_proofs: u64,
+    twin: bool,
+    decimals: u32,
+) -> String {
+    let mut s = String::new();
+    s.push_str(&format!(
+        "  MINED  {} SCRIP   z={}   nonce {}\n",
+        format_amount(reward, decimals),
+        zeros,
+        counter_hex(nonce)
+    ));
+    s.push_str(&format!("         tx {tx_hash}\n"));
+    s.push_str(&format!(
+        "         session {} SCRIP from {} proof(s)",
+        format_amount(session_total, decimals),
+        session_proofs
+    ));
+    if twin {
+        s.push_str("\n         dev twin: an equal note is minted to the house");
+    }
+    s
+}
+
+/// Formats a raw token amount for display, honouring the token's `decimals()`.
+///
+/// The contract counts raw units, so a payout of 1 is 0.001 SCRIP at 3 decimals
+/// and 1 SCRIP at 0.
+/// Whole units get thousands separators and the fraction is zero-padded to the
+/// full width, so successive MINED lines line up in a scrolling log.
+fn format_amount(raw: u128, decimals: u32) -> String {
+    // A token cannot sensibly have more decimals than u128 can scale; clamp so a
+    // hostile or broken contract cannot overflow the pow below.
+    let d = decimals.min(18);
+    if d == 0 {
+        return commas128(raw);
+    }
+    let scale = 10u128.pow(d);
+    let whole = raw / scale;
+    let frac = raw % scale;
+    format!("{}.{:0width$}", commas128(whole), frac, width = d as usize)
+}
+
 fn hms(secs: u64) -> String {
     format!("{}h{:02}m{:02}s", secs / 3600, (secs % 3600) / 60, secs % 60)
+}
+
+/// Thousands separators, so a four-digit payout reads at a glance.
+fn commas128(n: u128) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Hex of a nonce's meaningful bytes. The grinder keeps the top 24 bytes zero and
+/// puts the counter in the low 8, so the counter alone identifies the proof once
+/// epoch, miner and floor are fixed. Printed short so it fits on one line, and
+/// widened automatically if a future encoder ever uses the high bytes.
+fn counter_hex(nonce: &[u8; 32]) -> String {
+    let first = nonce.iter().position(|b| *b != 0).unwrap_or(24).min(24);
+    format!("0x{}", hex::encode(&nonce[first..]))
 }
 
 /// Which engine grinds. Both report hits on the same channel, so the submitter
@@ -655,7 +770,77 @@ fn auto_floor(hashrate: f64, base: u8, target: f64) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::auto_floor;
+    use super::{auto_floor, commas128, counter_hex, format_amount, mined_report};
+
+    #[test]
+    fn amounts_honour_decimals() {
+        // The contract counts raw units, so the display must divide by 10^decimals
+        // or a 3-decimal token prints 1000x too much.
+        assert_eq!(format_amount(1, 3), "0.001");
+        assert_eq!(format_amount(1_024, 3), "1.024");
+        assert_eq!(format_amount(2_000, 3), "2.000");
+        assert_eq!(format_amount(1_234_567, 3), "1,234.567");
+        assert_eq!(format_amount(0, 3), "0.000");
+        // Zero decimals keeps the old integer behaviour.
+        assert_eq!(format_amount(42, 0), "42");
+        assert_eq!(format_amount(1_234, 0), "1,234");
+    }
+
+    #[test]
+    fn mined_report_reads_as_a_milestone() {
+        // A 41-bit proof at base 40 pays 2 raw units; give it a realistic counter.
+        let mut nonce = [0u8; 32];
+        nonce[24..].copy_from_slice(&0x0000_1a2b_3c4d_5e6fu64.to_be_bytes());
+
+        // Zero decimals: raw units are whole tokens.
+        let out = mined_report(2, 41, &nonce, "0xabc123", 2, 1, false, 0);
+        assert_eq!(
+            out,
+            "  MINED  2 SCRIP   z=41   nonce 0x00001a2b3c4d5e6f\n\
+             \x20        tx 0xabc123\n\
+             \x20        session 2 SCRIP from 1 proof(s)"
+        );
+
+        // Three decimals: the same raw amounts are thousandths of a SCRIP.
+        let out3 = mined_report(2, 41, &nonce, "0xabc123", 2, 1, false, 3);
+        assert!(out3.starts_with("  MINED  0.002 SCRIP"), "3 decimals divides: {out3}");
+        assert!(out3.contains("session 0.002 SCRIP from 1 proof(s)"));
+
+        // The twin is reported separately, so it never inflates the miner's own
+        // session total.
+        let twin = mined_report(1_024, 50, &nonce, "0xdef", 1_026, 2, true, 0);
+        assert!(twin.contains("MINED  1,024 SCRIP"), "payout is comma separated");
+        assert!(twin.contains("session 1,026 SCRIP from 2 proof(s)"), "session tallies");
+        assert!(twin.ends_with("dev twin: an equal note is minted to the house"));
+    }
+
+    #[test]
+    fn commas_group_thousands() {
+        assert_eq!(commas128(0), "0");
+        assert_eq!(commas128(999), "999");
+        assert_eq!(commas128(1_000), "1,000");
+        assert_eq!(commas128(15), "15");
+        assert_eq!(commas128(1_234_567), "1,234,567");
+        assert_eq!(commas128(u128::MAX), "340,282,366,920,938,463,463,374,607,431,768,211,455");
+    }
+
+    #[test]
+    fn counter_hex_shows_the_counter_only() {
+        // The grinder leaves the top 24 bytes zero, so the counter is the proof's
+        // identity once epoch, miner and floor are fixed.
+        let mut nonce = [0u8; 32];
+        nonce[24..].copy_from_slice(&7u64.to_be_bytes());
+        assert_eq!(counter_hex(&nonce), "0x0000000000000007");
+
+        // An all-zero nonce still prints the full counter width.
+        assert_eq!(counter_hex(&[0u8; 32]), "0x0000000000000000");
+
+        // If a future encoder uses the high bytes, they are shown rather than cut.
+        let mut wide = [0u8; 32];
+        wide[0] = 0xab;
+        wide[31] = 0x01;
+        assert_eq!(counter_hex(&wide), format!("0xab{}01", "00".repeat(30)));
+    }
 
     fn rate(h: f64, floor: u8) -> f64 {
         h * 86_400.0 / 2f64.powi(floor as i32)

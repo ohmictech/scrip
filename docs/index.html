@@ -494,7 +494,7 @@
       <div class="stat">
         <div class="k">Emission</div>
         <div class="v" id="emission">--</div>
-        <div class="sub">SCRIP/day per GH/s</div>
+        <div class="sub" title="Theoretical mean, summed over every rarity level. The gap to what a rig actually earns is mostly mean versus median: the mean is carried by rarities a single machine never reaches. At base 30 a 1 GH/s rig's median day is about 164,000 SCRIP against this 3,983,080, and a 31 MH/s rig about 5,100 against 123,000. Pooling payouts closes the gap.">SCRIP/day per GH/s, theoretical</div>
       </div>
       <div class="stat">
         <div class="k">Epoch <span>resets</span></div>
@@ -536,11 +536,11 @@
         <a class="copy" id="allBuilds" href="https://github.com/ohmictech/scrip/releases/latest" target="_blank" rel="noopener">all builds</a>
         <a class="copy" href="https://github.com/ohmictech/scrip" target="_blank" rel="noopener">github</a>
       </span>
-      <a class="btn ghost" href="https://etherscan.io/token/0x50F15a52d251Dfa33862eEe0b5BbB80f5283e9E9" target="_blank" rel="noopener">
+      <a class="btn ghost" href="https://etherscan.io/address/0x3DD0bD1c597916b7D89A172a0ba9ff82bC1aFFe2" target="_blank" rel="noopener">
         Etherscan <span class="arw">&rarr;</span>
       </a>
       <span class="addr">
-        <b id="shortAddr">0x50F1...e9E9</b>
+        <b id="shortAddr">0x3DD0...FFe2</b>
         <button class="copy" id="copyAddr" type="button">copy contract</button>
       </span>
     </div>
@@ -583,13 +583,14 @@
 (function () {
   "use strict";
 
-  var CONTRACT = "0x50F15a52d251Dfa33862eEe0b5BbB80f5283e9E9";
+  var CONTRACT = "0x3DD0bD1c597916b7D89A172a0ba9ff82bC1aFFe2";
   var RPCS = ["https://ethereum-rpc.publicnode.com", "https://eth.drpc.org"];
   var SEL = {
     supply: "0x18160ddd",
     epoch: "0x76671808",
     challenge: "0x51bdd585",
-    base: "0xf01bbafa"
+    base: "0xf01bbafa",
+    decimals: "0x313ce567"
   };
 
   var el = {
@@ -672,7 +673,8 @@
       { jsonrpc: "2.0", id: 4, method: "eth_call", params: [{ to: CONTRACT, data: SEL.supply }, "latest"] },
       { jsonrpc: "2.0", id: 5, method: "eth_call", params: [{ to: CONTRACT, data: SEL.epoch }, "latest"] },
       { jsonrpc: "2.0", id: 6, method: "eth_call", params: [{ to: CONTRACT, data: SEL.challenge }, "latest"] },
-      { jsonrpc: "2.0", id: 7, method: "eth_call", params: [{ to: CONTRACT, data: SEL.base }, "latest"] }
+      { jsonrpc: "2.0", id: 7, method: "eth_call", params: [{ to: CONTRACT, data: SEL.base }, "latest"] },
+      { jsonrpc: "2.0", id: 8, method: "eth_call", params: [{ to: CONTRACT, data: SEL.decimals }, "latest"] }
     ];
   }
 
@@ -690,12 +692,17 @@
     var epoch = readResult(byId, 5);
     var challenge = readResult(byId, 6);
     var base = readResult(byId, 7);
+    var decHex = readResult(byId, 8);
+    // Whole SCRIP is 10^decimals raw units, so every raw figure divides by this.
+    // A token that does not answer falls back to 0, the un-scaled behaviour.
+    var dec = decHex ? Number(hexBig(decHex)) : 0;
+    var unit = Math.pow(10, dec);
 
     if (bn) setNum(el.block, commas(Number(hexBig(bn))));
     if (gp) setNum(el.gas, (Number(hexBig(gp)) / 1e9).toFixed(3));
 
     if (supply) {
-      var s = Number(hexBig(supply));
+      var s = Number(hexBig(supply)) / unit;
       var c = compact(s);
       if (el.mintedNum.textContent !== c.value) {
         el.mintedNum.textContent = c.value;
@@ -708,10 +715,11 @@
     if (base) {
       var b = Number(hexBig(base));
       el.base.innerHTML = b + "<small>bits</small>";
+      // Hashes per whole SCRIP, and SCRIP per GH/s per day, both in displayed units.
       var w = workPerToken(b);
-      if (w) setNum(el.work, scale(w));
+      if (w) setNum(el.work, scale(w * unit));
       var e = emissionPerGhs(b);
-      if (e) setNum(el.emission, commas(Math.round(e)));
+      if (e) setNum(el.emission, commas(Math.round(e / unit)));
     }
 
     if (challenge) {

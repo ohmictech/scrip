@@ -17,7 +17,7 @@ changes every UTC day. You grind, you submit the proof, the chain mints.
 This repo is the miner. Contract address:
 
 ```
-0x50F15a52d251Dfa33862eEe0b5BbB80f5283e9E9
+0x3DD0bD1c597916b7D89A172a0ba9ff82bC1aFFe2
 ```
 
 ## Install
@@ -85,7 +85,7 @@ scrip-miner --device gpu
 Or set it once in `config.toml`:
 
 ```toml
-device = "auto"   # auto | cpu | gpu | both
+device = "auto"   # auto | cpu | gpu | both  (the quotes are required)
 ```
 
 **The default is `auto`, and it measures rather than guesses:** it runs the CPU
@@ -106,9 +106,7 @@ difference is not worth chasing. Pin one explicitly if you want determinism.
 
 `both` runs the CPU threads and the GPU at the same time. They occupy disjoint
 nonce ranges (the GPU owns a reserved stream in the top 16 bits of the counter),
-so nothing is ground twice, and both feed one submitter. On this project's test
-machine that was additive: 9 MH/s CPU only, 31 MH/s GPU only, 42 MH/s for both.
-
+so nothing is ground twice, and both feed one submitter.
 Asking for `gpu` or `both` when unavailable is an error rather than a quiet fall
 back, because silently mining on the CPU at a fraction of the rate would be worse
 than a clear failure. Only `auto` falls back.
@@ -167,13 +165,6 @@ about `target_proofs_per_day` proofs:
 ```text
 proofs/day = hashrate × 86,400 / 2^floor
 ```
-
-| Machine | Hashrate | Floor | Proofs/day |
-| --- | --- | --- | --- |
-| 8-core CPU | ~10 MH/s | 40 | 0.8 |
-| 16-core CPU | ~24 MH/s | 41 | 1.0 |
-| consumer GPU | ~1 GH/s | 45 | 2.5 |
-| high performance ASIC | ~60 TH/s | 61 | 2.0 |
 
 Lower floor = more, smaller notes. Higher floor = fewer, bigger ones.
 

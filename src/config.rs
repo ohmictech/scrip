@@ -21,9 +21,8 @@ pub struct Config {
     /// When `floor` is 0, aim for roughly this many proofs per day.
     #[serde(default = "default_target_proofs")]
     pub target_proofs_per_day: f64,
-    /// auto = GPU when this build supports it and a device exists, else CPU.
-    /// cpu / gpu force one engine. Defaults to cpu so upgrading the binary never
-    /// silently changes how an existing install mines.
+    /// auto = measure CPU and GPU, keep the faster one. cpu / gpu force one
+    /// engine; both runs them together on disjoint nonce ranges.
     #[serde(default = "default_device")]
     pub device: String,
     pub gas_ceiling_gwei: f64,
@@ -39,7 +38,7 @@ fn default_device() -> String {
 
 /// Canonical Scrip deployment. Filled in automatically so a fresh install mines
 /// without editing anything; on another chain, override `contract`.
-pub const DEFAULT_CONTRACT: &str = "0x50F15a52d251Dfa33862eEe0b5BbB80f5283e9E9";
+pub const DEFAULT_CONTRACT: &str = "0x3DD0bD1c597916b7D89A172a0ba9ff82bC1aFFe2";
 
 fn default_contract() -> String {
     DEFAULT_CONTRACT.to_string()
@@ -77,8 +76,9 @@ floor = 0
 target_proofs_per_day = 3.0
 
 # Which engine grinds: auto (measure the CPU and the GPU, keep the faster one),
-# cpu, gpu, or both (cpu and gpu together). GPU mining needs a binary built with
-# the `gpu` feature; without one, auto simply uses the CPU.
+# cpu, gpu, or both (cpu and gpu together, on separate nonce ranges). GPU mining
+# needs a binary built with the `gpu` feature; without one, auto uses the CPU.
+# Values must be quoted. `scrip-miner --devices` lists what is available.
 device = "auto"
 
 # Never pay more than this for gas, in gwei. Proofs are held, not dropped, while
@@ -100,8 +100,36 @@ pub fn load_or_create(path: &Path, wallet_address: &str) -> Result<(Config, bool
     }
 
     let text = fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
-    let cfg: Config = toml::from_str(&text).map_err(|e| format!("parse {}: {e}", path.display()))?;
+    let cfg: Config = toml::from_str(&text).map_err(|e| {
+        // `device = both` is the natural way to write it and is not valid TOML.
+        // Name the fix rather than leaving a column number to decode.
+        let hint = if text.lines().any(|l| {
+            let t = l.trim_start();
+            !t.starts_with('#') && t.starts_with("device") && !t.contains('"')
+        }) {
+            "\nhint: the device value must be quoted, e.g. `device = \"both\"` (auto, cpu, gpu or both)"
+        } else {
+            ""
+        };
+        format!("parse {}: {e}{hint}", path.display())
+    })?;
     Ok((cfg, false))
+}
+
+/// True when an existing config file names `key` itself.
+///
+/// Serde fills missing keys from defaults, which means a config created before a
+/// setting existed keeps working but never shows that setting, so the option is
+/// undiscoverable. Callers use this to say so rather than to rewrite the file:
+/// silently editing a user's config is worse than telling them once.
+pub fn mentions_key(path: &Path, key: &str) -> bool {
+    match fs::read_to_string(path) {
+        Ok(text) => text.lines().any(|l| {
+            let t = l.trim_start();
+            !t.starts_with('#') && t.starts_with(key) && t[key.len()..].trim_start().starts_with('=')
+        }),
+        Err(_) => false,
+    }
 }
 
 #[cfg(test)]
@@ -114,6 +142,20 @@ mod tests {
         let cfg: Config = toml::from_str(&text).expect("generated template is valid toml");
         assert_eq!(cfg.contract, DEFAULT_CONTRACT);
         assert_eq!(cfg.floor, 0, "floor 0 means auto");
+    }
+
+    #[test]
+    fn mentions_key_ignores_comments_and_prefixes() {
+        let dir = std::env::temp_dir().join("scrip-cfg-test");
+        let _ = fs::create_dir_all(&dir);
+        let path = dir.join("c.toml");
+        fs::write(&path, "# device = \"gpu\"\ndevices = 2\ndevice = \"both\"\n").unwrap();
+
+        assert!(mentions_key(&path, "device"), "an uncommented assignment counts");
+        assert!(!mentions_key(&path, "dev"), "a prefix of another key must not match");
+        assert!(!mentions_key(&path, "missing"));
+
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
