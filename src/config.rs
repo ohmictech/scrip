@@ -29,7 +29,7 @@ pub struct Config {
 }
 
 fn default_target_proofs() -> f64 {
-    3.0
+    5.0
 }
 
 fn default_device() -> String {
@@ -73,7 +73,7 @@ floor = 0
 
 # With floor = 0, aim for roughly this many proofs a day. Lower means bigger,
 # rarer notes (less gas); higher means more, smaller ones.
-target_proofs_per_day = 3.0
+target_proofs_per_day = 5.0
 
 # Which engine grinds: auto (measure the CPU and the GPU, keep the faster one),
 # cpu, gpu, or both (cpu and gpu together, on separate nonce ranges). GPU mining
@@ -166,7 +166,7 @@ threads = 2
 payout = ""
 wallet = "wallet.json"
 floor = 0
-target_proofs_per_day = 3.0
+target_proofs_per_day = 5.0
 gas_ceiling_gwei = 5.0
 "#;
         let cfg: Config = toml::from_str(text).expect("parses without a contract key");

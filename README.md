@@ -156,7 +156,7 @@ faster again; nothing here resists that, by design (`floor` is yours to raise).
 ## The one number that matters: `floor`
 
 A proof is valid if its hash has at least `floor` leading zero bits. Tokens paid
-are `2^(zeros - 40)`, so beating the floor by 10 bits pays 1024×.
+are `2^(zeros - 30)`, so beating the floor by 10 bits pays 1024×.
 
 `floor` is chosen by *you*, not by the chain. There is no retarget. The default
 auto mode measures your machine for three seconds and picks the floor that yields
@@ -172,18 +172,18 @@ Lower floor = more, smaller notes. Higher floor = fewer, bigger ones.
 
 **Every rarity level pays the same in expectation, and the ladder is summed.**
 A hash with exactly `k` leading zeros appears with probability `2^-(k+1)` and
-pays `2^(k-40)`, so each level contributes `2^-41`. Summing over every level up
+pays `2^(k-30)`, so each level contributes `2^-31`. Summing over every level up
 to the cap gives the whole emission schedule:
 
 ```text
-tokens per hash = (129 - 40) / 2 · 2^-40  =  44.5 · 2^-40
+tokens per hash = (129 - 30) / 2 · 2^-30  =  49.5 · 2^-30
 ```
 
 That means:
 
 - **`floor` does not change your income.** It converts deferred value into more,
-  smaller notes. Under-declaring to `floor = 40` earns the same tokens as
-  `floor = 47`, but pays 44× more transactions to get them. So the floor
+  smaller notes. Mining at `floor = 30` earns within 7% of what `floor = 37`
+  earns, but needs 128× more transactions to collect it. So the floor
   self-regulates upward to wherever gas stops mattering. No rule is required,
   because the miner pays its own gas.
 - **Requiring exact equality would be a 2× tax.** `P(z = k)` is exactly half of

@@ -24,7 +24,7 @@ floor = 0
 
 # With floor = 0, aim for roughly this many proofs a day. Lower means fewer,
 # bigger notes and less gas; higher means more, smaller ones.
-target_proofs_per_day = 3.0
+target_proofs_per_day = 5.0
 
 # Never pay more than this for gas, in gwei.
 gas_ceiling_gwei = 5.0
