@@ -234,8 +234,18 @@
   .chal code{
     font-size:clamp(11px,1.5vw,13.5px);color:var(--white);
     font-variant-numeric:tabular-nums;letter-spacing:.02em;
-    flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
+  /* the bar itself is the copy target, so the whole surface is clickable */
+  .chal[role="button"]{cursor:pointer;transition:filter .2s ease}
+  .chal[role="button"]:hover{filter:brightness(1.14)}
+  .chal[role="button"]:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+  .chal .hint{
+    font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--teal);transition:color .2s ease;white-space:nowrap;
+  }
+  .chal[role="button"]:hover .hint{color:var(--green)}
+  .chal .label.done{color:var(--green)}
 
   /* ---------- buttons + copy ---------- */
   .copy{
@@ -274,8 +284,6 @@
     display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
     font-size:10.5px;letter-spacing:.05em;color:var(--muted-2);
   }
-  .addr{display:inline-flex;align-items:center;gap:9px;font-size:11px;letter-spacing:.02em;color:var(--muted)}
-  .addr b{color:var(--white);font-weight:500}
   .note code{color:rgba(0,255,70,.6)}
 
   /* ---------- game theory module ---------- */
@@ -416,6 +424,9 @@
     .stat .v{font-size:15px}
     .stat .sub{font-size:9px}
     .chal{padding:10px 13px;margin-bottom:12px}
+    /* the address needs the width on small screens; the whole bar is the target */
+    .chal .hint{display:none}
+    .chal code{font-size:10.5px}
     .gt{margin-top:12px}
     .gt-open{padding:8px 11px;font-size:8.5px}
     .gt-panel{width:calc(100vw - 36px);font-size:11px}
@@ -473,7 +484,7 @@
         </div>
         <div>
           <h1 class="title">SCRIP</h1>
-          <p class="tag">Money that is fixed to work. Every token in existence was found by the same hashing. <b>No premine, sale, issuer, or admin keys.</b></p>
+          <p class="tag">Money that is truly fixed to work. Every token in existence was found by the same hashing, <b>No premine, sale, issuer, or admin keys.</b></p>
           <div class="gt">
             <button class="gt-open" id="gtOpen" type="button" aria-haspopup="dialog" aria-expanded="false">
               <span class="dot"></span>
@@ -523,9 +534,11 @@
       </div>
     </section>
 
-    <div class="chal rise d4">
-      <span class="label">Challenge</span>
-      <code id="chal">0x--</code>
+    <div class="chal rise d4" id="contractBar" role="button" tabindex="0"
+         aria-label="Copy the Scrip contract address">
+      <span class="label" id="contractLabel">Contract</span>
+      <code id="contract">0x3DD0bD1c597916b7D89A172a0ba9ff82bC1aFFe2</code>
+      <span class="hint" aria-hidden="true">copy</span>
     </div>
 
     <div class="actions rise d5">
@@ -539,10 +552,6 @@
       <a class="btn ghost" href="https://etherscan.io/address/0x3DD0bD1c597916b7D89A172a0ba9ff82bC1aFFe2" target="_blank" rel="noopener">
         Etherscan <span class="arw">&rarr;</span>
       </a>
-      <span class="addr">
-        <b id="shortAddr">0x3DD0...FFe2</b>
-        <button class="copy" id="copyAddr" type="button">copy contract</button>
-      </span>
     </div>
 
     <div class="foot rise d6">
@@ -588,7 +597,6 @@
   var SEL = {
     supply: "0x18160ddd",
     epoch: "0x76671808",
-    challenge: "0x51bdd585",
     base: "0xf01bbafa",
     decimals: "0x313ce567"
   };
@@ -605,7 +613,6 @@
     work: document.getElementById("work"),
     gas: document.getElementById("gas"),
     block: document.getElementById("block"),
-    chal: document.getElementById("chal"),
     status: document.getElementById("status"),
     panel: document.getElementById("panel")
   };
@@ -672,7 +679,6 @@
       { jsonrpc: "2.0", id: 3, method: "eth_getBlockByNumber", params: ["latest", false] },
       { jsonrpc: "2.0", id: 4, method: "eth_call", params: [{ to: CONTRACT, data: SEL.supply }, "latest"] },
       { jsonrpc: "2.0", id: 5, method: "eth_call", params: [{ to: CONTRACT, data: SEL.epoch }, "latest"] },
-      { jsonrpc: "2.0", id: 6, method: "eth_call", params: [{ to: CONTRACT, data: SEL.challenge }, "latest"] },
       { jsonrpc: "2.0", id: 7, method: "eth_call", params: [{ to: CONTRACT, data: SEL.base }, "latest"] },
       { jsonrpc: "2.0", id: 8, method: "eth_call", params: [{ to: CONTRACT, data: SEL.decimals }, "latest"] }
     ];
@@ -690,7 +696,6 @@
     var blk = byId[3] && byId[3].result;
     var supply = readResult(byId, 4);
     var epoch = readResult(byId, 5);
-    var challenge = readResult(byId, 6);
     var base = readResult(byId, 7);
     var decHex = readResult(byId, 8);
     // Whole SCRIP is 10^decimals raw units, so every raw figure divides by this.
@@ -720,10 +725,6 @@
       if (w) setNum(el.work, scale(w * unit));
       var e = emissionPerGhs(b);
       if (e) setNum(el.emission, commas(Math.round(e / unit)));
-    }
-
-    if (challenge) {
-      el.chal.textContent = challenge;
     }
 
     if (epoch) {
@@ -818,12 +819,20 @@
     }
   }
 
-  document.getElementById("copyAddr").addEventListener("click", function () {
-    copy(CONTRACT, this);
-  });
+  var contractBar = document.getElementById("contractBar");
+  var contractLabel = document.getElementById("contractLabel");
+  document.getElementById("contract").textContent = CONTRACT;
 
-  document.getElementById("shortAddr").textContent =
-    CONTRACT.slice(0, 6) + "..." + CONTRACT.slice(-4);
+  function copyContract() {
+    copy(CONTRACT, contractLabel);
+  }
+  contractBar.addEventListener("click", copyContract);
+  contractBar.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      copyContract();
+    }
+  });
 
   // Point the download button at the asset for this machine, so a click starts a
   // download instead of landing on a release page. Falls back to the release page
