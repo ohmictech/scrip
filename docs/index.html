@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scrip · proof-of-work money</title>
+<title>Scrip · work money</title>
 <meta name="description" content="Scrip is a token issued only by proof of work. No premine, no issuer, no admin keys. Mine it with the reference CPU miner.">
 <meta name="theme-color" content="#00171c">
 <meta property="og:title" content="Scrip · proof-of-work money">
@@ -153,7 +153,7 @@
     color:var(--teal);margin-bottom:4px;
   }
   .minted .big{
-    font-size:clamp(52px,8vw,116px);font-weight:700;letter-spacing:-.05em;
+    font-size:inherit;font-weight:700;letter-spacing:-.05em;
     font-variant-numeric:tabular-nums;color:var(--white);
     text-shadow:
       calc(var(--ca,0) * 4px) 0 rgba(255,42,86,.45),
@@ -166,7 +166,8 @@
     font-size:.4em;font-weight:400;letter-spacing:.02em;
     color:var(--teal);margin-left:2px;
   }
-  .minted .s{margin-top:10px;font-size:10px;letter-spacing:.1em;color:var(--muted-2);text-transform:uppercase}
+  .minted .row{display:inline-flex;align-items:center;gap:clamp(7px,1.1vw,15px);font-size:clamp(52px,8vw,116px)}
+  .minted .tick{height:.72em;width:auto;flex:0 0 auto;display:block}
   .mark{position:relative;flex:0 0 auto;width:clamp(84px,10vw,124px);height:clamp(84px,10vw,124px)}
   .mark img{
     position:relative;z-index:2;width:100%;height:100%;display:block;object-fit:contain;
@@ -408,7 +409,7 @@
     .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
     .hero{grid-template-columns:1fr;gap:22px}
     .minted{text-align:left}
-    .minted .big{font-size:clamp(44px,11vw,68px)}
+    .minted .row{font-size:clamp(44px,11vw,68px)}
   }
   @media (max-width:620px){
     .shell{align-items:flex-start;padding:24px 18px 26px}
@@ -419,7 +420,7 @@
     .title{font-size:clamp(26px,8.6vw,38px);letter-spacing:.14em}
     .tag{font-size:11.5px;line-height:1.6;margin-top:10px}
     .minted{margin-top:2px}
-    .minted .big{font-size:clamp(40px,12vw,58px)}
+    .minted .row{font-size:clamp(40px,12vw,58px)}
     .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 14px;margin-bottom:14px}
     .stat .v{font-size:15px}
     .stat .sub{font-size:9px}
@@ -496,8 +497,10 @@
       </div>
       <div class="minted">
         <div class="k">Mined</div>
-        <div class="big" id="mintedBig"><span id="mintedNum">0</span><small id="mintedSuf"></small></div>
-        <div class="s">SCRIP</div>
+        <div class="row">
+          <img class="tick" src="ticker.png" alt="" aria-hidden="true" width="128" height="128">
+          <div class="big" id="mintedBig"><span id="mintedNum">0</span><small id="mintedSuf"></small></div>
+        </div>
       </div>
     </div>
 
@@ -565,21 +568,17 @@
           <div class="gt-modal" id="gtModal" hidden>
             <div class="gt-card">
               <button class="gt-close" type="button" aria-label="Close">&times;</button>
-              <p class="gt-lead">Money should represent a fixed quantity of work. Fix the work and let the supply float, and efficiency stops being a
+              <p class="gt-lead">Money should represent a fixed quantity of work. Fix the work while letting the supply float, and efficiency stops being a
               transfer from the productive to the passive.</p>
               <p class="gt-white">A fixed supply means every productivity gain is captured by whoever
               already holds money. Produce twice as efficiently and competition forces you to sell
               cheaper; the surplus lands in the purchasing power of existing holders, not in your
-              pocket. Efficiency becomes a subsidy from workers to hoarders. Scrip fixes the work per
-              token instead, forever, so becoming twice as efficient earns you tokens twice as fast
-              without taking anything from anyone. Each token is still worth exactly the work it
-              cost. Nobody's work is confiscated, and nobody is paid for holding. Scrip refuses to tell you your money will
+              pocket. Efficiency becomes a subsidy from workers to hoarders. 
+              
+              Scrip fixes the work per token instead, forever, so becoming twice as efficient earns you tokens twice as fast
+              without taking anything from anyone. Nobody is paid for holding. Scrip refuses to tell you your money will
               gain value by your inaction.</p>
-              <p class="gt-mute">Emission is set by arithmetic instead of policy. A hash with k leading zero
-              bits appears with probability 2<sup>-k-1</sup> and pays 2<sup>k-40</sup> tokens, so every
-              rarity level is worth exactly the same and the whole ladder sums to 44.5 · 2⁻⁴⁰ tokens
-              per hash. Difficulty never retargets, so a miner with twice the hashrate mints twice as
-              much permanently: competition shows up in price rather than a difficulty adjustment,
+              <p class="gt-mute">Competition shows up in price rather than a difficulty adjustment,
               and early work keeps a surplus that decays only as supply accumulates. Because every
               token costs electricity and hardware to produce, its price is anchored to joules and
               tends toward an industrial commodity rather than following the popular model of arbitrary scarcity enforced
