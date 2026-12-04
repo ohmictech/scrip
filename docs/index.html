@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scrip · work money</title>
-<meta name="description" content="Scrip is a token issued only by proof of work. No premine, no issuer, no admin keys. Mine it with the reference CPU miner.">
+<title>Scrip · tokenized compute</title>
+<meta name="description" content="Scrip is a token issued only by computation. No premine, no issuer, no admin keys. Mine it with the reference CPU miner.">
 <meta name="theme-color" content="#00171c">
-<meta property="og:title" content="Scrip · proof-of-work money">
-<meta property="og:description" content="Issued only by proof of work. No premine, no issuer, no admin keys.">
+<meta property="og:title" content="Scrip · tokenized compute">
+<meta property="og:description" content="Issued only by computation. No premine, no issuer, no admin keys.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://scrip.credit/">
 <meta property="og:image" content="logo.png">
@@ -74,6 +74,25 @@
     background:radial-gradient(118% 92% at 50% 42%,transparent 32%,rgba(0,6,10,.80) 100%);
     box-shadow:inset 0 0 200px 24px rgba(0,0,0,.5);
   }
+  /* ---------- pcb backplane ---------- */
+  /* Same vocabulary as the traces off the wordmark, but behind everything and
+     masked away from the middle so it frames the panel instead of competing
+     with the type. */
+  .field .pcb{
+    position:absolute;inset:0;width:100%;height:100%;
+    overflow:visible;pointer-events:none;opacity:.5;
+    -webkit-mask-image:radial-gradient(56% 54% at 50% 44%, transparent 4%, #000 94%);
+            mask-image:radial-gradient(56% 54% at 50% 44%, transparent 4%, #000 94%);
+  }
+  .pcb-base{fill:none;stroke:rgba(0,255,70,.20);stroke-width:1}
+  .pcb-pulse{
+    fill:none;stroke:rgba(140,255,190,.5);stroke-width:1.1;stroke-linecap:round;
+    filter:drop-shadow(0 0 5px rgba(0,255,70,.6));
+    stroke-dasharray:3 97;
+    animation:pulsar 15s linear infinite;
+  }
+  .pcb-pad{fill:rgba(0,255,70,.40)}
+  .pcb-glow{fill:rgba(0,255,70,.10)}
   .cursorlight{
     position:fixed;left:0;top:0;width:540px;height:540px;border-radius:50%;
     pointer-events:none;z-index:0;
@@ -101,6 +120,22 @@
       rotateY(calc(var(--mx,0) * 1.05deg));
     transition:transform .12s linear;
   }
+  /* board glow: lifts the panel above the backplane instead of printing it on */
+  .panel::before{
+    content:"";position:absolute;inset:-6% -4%;z-index:-1;pointer-events:none;
+    background:radial-gradient(56% 50% at 50% 46%,rgba(0,157,137,.16),rgba(0,49,57,.08) 58%,transparent 76%);
+    filter:blur(26px);
+  }
+  /* registration marks at the panel corners, like a board outline */
+  .fids{position:absolute;inset:-11px;pointer-events:none;z-index:2}
+  .fids i{position:absolute;width:11px;height:11px;opacity:.55}
+  .fids i::before,.fids i::after{content:"";position:absolute;background:rgba(0,255,70,.5)}
+  .fids i::before{left:50%;top:0;width:1px;height:100%;margin-left:-.5px}
+  .fids i::after{top:50%;left:0;height:1px;width:100%;margin-top:-.5px}
+  .fids i:nth-child(1){left:0;top:0}
+  .fids i:nth-child(2){right:0;top:0}
+  .fids i:nth-child(3){left:0;bottom:0}
+  .fids i:nth-child(4){right:0;bottom:0}
 
   /* ---------- pcb traces off the wordmark ---------- */
   .traces{
@@ -131,6 +166,13 @@
     animation:ping 2.4s ease-in-out infinite;
   }
   @keyframes ping{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.82)}}
+  /* a brighter burst when a new block lands, so the dot tracks the chain */
+  .ping.tick{animation:pingTick .9s ease-out}
+  @keyframes pingTick{
+    0%{transform:scale(1);box-shadow:0 0 12px 2px rgba(0,255,70,.55);opacity:1}
+    16%{transform:scale(2);box-shadow:0 0 24px 7px rgba(0,255,70,.9);opacity:1}
+    100%{transform:scale(1);box-shadow:0 0 12px 2px rgba(0,255,70,.55);opacity:1}
+  }
 
   /* ---------- hero ---------- */
   .hero{
@@ -166,8 +208,8 @@
     font-size:.4em;font-weight:400;letter-spacing:.02em;
     color:var(--teal);margin-left:2px;
   }
-  .minted .row{display:inline-flex;align-items:center;gap:clamp(7px,1.1vw,15px);font-size:clamp(52px,8vw,116px)}
-  .minted .tick{height:.72em;width:auto;flex:0 0 auto;display:block}
+  .minted .row{display:inline-flex;align-items:center;gap:clamp(4px,.6vw,9px);font-size:clamp(52px,8vw,116px)}
+  .minted .tick{height:.32em;width:auto;flex:0 0 auto;display:block}
   .mark{position:relative;flex:0 0 auto;width:clamp(84px,10vw,124px);height:clamp(84px,10vw,124px)}
   .mark img{
     position:relative;z-index:2;width:100%;height:100%;display:block;object-fit:contain;
@@ -206,7 +248,7 @@
     gap:clamp(14px,2.1vw,26px);
     margin-bottom:clamp(20px,3.4vh,34px);
   }
-  .stat{min-width:0}
+  .stat{min-width:0;position:relative}
   .stat .k{
     font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;
     color:var(--teal);margin-bottom:7px;white-space:nowrap;
@@ -218,19 +260,48 @@
     font-variant-numeric:tabular-nums;letter-spacing:-.02em;
     color:var(--white);text-shadow:0 0 26px rgba(0,255,70,.16);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-    transition:color .5s ease;
+    transition:color .5s ease,transform .2s ease;
   }
+  /* a trace stub that lights on hover, so a cell reads as a routed node */
+  .stat::before{
+    content:"";position:absolute;left:0;top:-11px;width:18px;height:1px;pointer-events:none;
+    background:rgba(0,255,70,.20);
+    transition:background .22s ease,width .22s ease,box-shadow .22s ease;
+  }
+  .stat:hover::before{width:30px;background:var(--green);box-shadow:0 0 9px rgba(0,255,70,.85)}
+  .stat:hover .v{transform:translateY(-1px)}
   .stat .v small{font-size:.6em;color:var(--muted-2);font-weight:400;letter-spacing:.04em;margin-left:4px}
   .stat .v.flash{color:var(--green)}
   .stat .sub{margin-top:5px;font-size:10px;letter-spacing:.06em;color:var(--muted-2);white-space:nowrap}
 
   /* ---------- challenge ---------- */
   .chal{
+    position:relative;
     display:flex;align-items:center;gap:14px;flex-wrap:wrap;
     padding:14px 18px;border-radius:14px;
     background:linear-gradient(100deg,rgba(0,157,137,.13),rgba(0,49,57,.32) 46%,rgba(0,255,70,.05));
     margin-bottom:clamp(20px,3.4vh,32px);
   }
+  /* hover shows the bar as a connector: a routed edge, vias at each end */
+  .chal::before{
+    content:"";position:absolute;left:13px;right:13px;top:-3px;height:7px;pointer-events:none;
+    background:
+      radial-gradient(circle at 3.5px 3.5px, rgba(150,255,190,.9) 1.7px, transparent 2.4px),
+      radial-gradient(circle at calc(100% - 3.5px) 3.5px, rgba(150,255,190,.9) 1.7px, transparent 2.4px);
+    opacity:0;transition:opacity .25s ease;
+  }
+  .chal::after{
+    content:"";position:absolute;left:16px;right:16px;top:-.5px;height:1px;pointer-events:none;
+    background:linear-gradient(90deg,transparent,rgba(0,255,70,.22) 30%,rgba(190,255,215,.95) 50%,rgba(0,255,70,.22) 70%,transparent);
+    background-size:240% 100%;background-position:-120% 0;
+    opacity:0;transition:opacity .25s ease;
+  }
+  .chal[role="button"]:hover::before,
+  .chal[role="button"]:focus-visible::before,
+  .chal[role="button"]:hover::after,
+  .chal[role="button"]:focus-visible::after{opacity:1}
+  .chal[role="button"]:hover::after{animation:socketRun 2.4s linear infinite}
+  @keyframes socketRun{from{background-position:-120% 0}to{background-position:220% 0}}
   .chal .label{font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--teal);white-space:nowrap}
   .chal code{
     font-size:clamp(11px,1.5vw,13.5px);color:var(--white);
@@ -451,7 +522,7 @@
   .d4{animation-delay:.32s}.d5{animation-delay:.41s}.d6{animation-delay:.5s}
 
   @media (prefers-reduced-motion:reduce){
-    .halo,.ping,.gt-open::before,.tr-pulse{animation:none}
+    .halo,.ping,.gt-open::before,.tr-pulse,.pcb-pulse,.chal::after{animation:none}
     .rise{animation:none;opacity:1;transform:none}
     .panel{transform:none}
     *{transition:none!important}
@@ -465,12 +536,14 @@
   <div class="dots"></div>
   <div class="ghost">SCRIP</div>
   <div class="vig"></div>
+  <svg class="pcb" id="pcb" aria-hidden="true" preserveAspectRatio="none"></svg>
   <div class="cursorlight" id="cursorlight"></div>
 </div>
 
 <main class="shell">
   <div class="panel" id="panel">
 
+    <div class="fids" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <svg class="traces" id="traces" aria-hidden="true" preserveAspectRatio="none"></svg>
 
     <div class="rail rise d1">
@@ -613,6 +686,7 @@
     gas: document.getElementById("gas"),
     block: document.getElementById("block"),
     status: document.getElementById("status"),
+    ping: document.querySelector(".ping"),
     panel: document.getElementById("panel")
   };
 
@@ -702,7 +776,19 @@
     var dec = decHex ? Number(hexBig(decHex)) : 0;
     var unit = Math.pow(10, dec);
 
-    if (bn) setNum(el.block, commas(Number(hexBig(bn))));
+    if (bn) {
+      var bnText = commas(Number(hexBig(bn)));
+      var moved = el.block.textContent !== bnText && el.block.textContent !== "--";
+      setNum(el.block, bnText);
+      // Blip the rail dot when the head advances, so the page reads as live.
+      if (moved && el.ping) {
+        el.ping.classList.remove("tick");
+        void el.ping.offsetWidth;
+        el.ping.classList.add("tick");
+        clearTimeout(el.ping._tick);
+        el.ping._tick = setTimeout(function () { el.ping.classList.remove("tick"); }, 900);
+      }
+    }
     if (gp) setNum(el.gas, (Number(hexBig(gp)) / 1e9).toFixed(3));
 
     if (supply) {
@@ -960,6 +1046,73 @@
   });
   buildTraces();
   setTimeout(buildTraces, 600);
+
+  // PCB backplane: an irregular lattice of right-angle routes with 45 degree
+  // jogs, seeded so a resize does not reshuffle the board.
+  function buildPcb() {
+    var svg = document.getElementById("pcb");
+    if (!svg) return;
+    var w = window.innerWidth;
+    var h = window.innerHeight;
+    if (!w || !h) return;
+    svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+
+    var seed = 20261203;
+    function rnd() {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    }
+    function pad(x, y) {
+      return '<circle class="pcb-glow" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5"/>' +
+        '<circle class="pcb-pad" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.5"/>';
+    }
+
+    var count = Math.min(22, Math.max(7, Math.round((w * h) / 90000)));
+    var parts = [];
+    for (var i = 0; i < count; i++) {
+      var jogAbs = 18 + rnd() * 34;
+      var jog = jogAbs * (rnd() > 0.5 ? 1 : -1);
+      // long enough that the straight remainder after the jog stays positive
+      var len = 2 * (jogAbs + 20) + rnd() * 200;
+      var x = rnd() * w;
+      var y = rnd() * h;
+      var d, ex, ey;
+      if (rnd() > 0.42) {
+        var dir = rnd() > 0.5 ? 1 : -1;
+        var mid = len * 0.5;
+        ex = x + dir * len;
+        ey = y + jog;
+        d = "M" + x.toFixed(1) + "," + y.toFixed(1) +
+          "h" + (dir * mid).toFixed(1) +
+          "l" + (dir * jogAbs).toFixed(1) + "," + jog.toFixed(1) +
+          "h" + (dir * (len - mid - jogAbs)).toFixed(1);
+      } else {
+        var vdir = rnd() > 0.5 ? 1 : -1;
+        var vmid = len * 0.5;
+        ex = x + jog;
+        ey = y + vdir * len;
+        d = "M" + x.toFixed(1) + "," + y.toFixed(1) +
+          "v" + (vdir * vmid).toFixed(1) +
+          "l" + jog.toFixed(1) + "," + (vdir * jogAbs).toFixed(1) +
+          "v" + (vdir * (len - vmid - jogAbs)).toFixed(1);
+      }
+      parts.push('<path class="pcb-base" d="' + d + '"/>');
+      if (rnd() > 0.45) {
+        parts.push('<path class="pcb-pulse" pathLength="100" d="' + d +
+          '" style="animation-delay:-' + (rnd() * 15).toFixed(2) + 's"/>');
+      }
+      if (rnd() > 0.35) parts.push(pad(x, y));
+      parts.push(pad(ex, ey));
+    }
+    svg.innerHTML = parts.join("");
+  }
+
+  var pcbTimer = 0;
+  window.addEventListener("resize", function () {
+    clearTimeout(pcbTimer);
+    pcbTimer = setTimeout(buildPcb, 220);
+  });
+  buildPcb();
 
   // Pointer field: fringing that widens as the mouse moves, a slight pull of the
   // content toward it, and a soft light that follows. Skipped entirely for
